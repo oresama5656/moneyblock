@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>マネーブロック - 在庫考慮版財務シミュレーター</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 30px;
+            padding: 30px;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .input-panel {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+        }
+
+        .input-group label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 0.95em;
+        }
+
+        .input-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 8px;
+            border-radius: 5px;
+            background: #d3d3d3;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            background: #764ba2;
+            transform: scale(1.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #667eea;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        input[type="number"] {
+            width: 120px;
+            padding: 8px 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 600;
+            text-align: right;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .visualization-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .view-section {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .view-section h2 {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            color: #333;
+            border-left: 5px solid #667eea;
+            padding-left: 15px;
+        }
+
+        .money-block-container {
+            position: relative;
+            height: 500px;
+            background: #f0f0f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            display: flex;
+            flex-direction: column-reverse;
+        }
+
+        .money-block {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            font-size: 0.95em;
+            cursor: pointer;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            border-top: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .money-block:hover {
+            filter: brightness(1.15);
+            z-index: 10;
+        }
+
+        .money-block .label {
+            text-align: center;
+            padding: 10px;
+            text-shadow: 1px 1px 3px rgba(0, 0, 0, 0.4);
+            line-height: 1.4;
+        }
+
+        .gross-profit-container {
+            display: flex;
+            flex-direction: column-reverse;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .fixed-cost-container {
+            display: flex;
+            flex-direction: row;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .block-cogs { background: #e74c3c; }
+        .block-labor { background: #3498db; }
+        .block-fixed { background: #95a5a6; }
+        .block-variable { background: #e67e22; }
+        .block-profit { background: #27ae60; }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .metric-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            transition: transform 0.2s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .metric-card .label {
+            font-size: 0.9em;
+            opacity: 0.9;
+            margin-bottom: 8px;
+        }
+
+        .metric-card .value {
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .alert-box {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+            display: none;
+        }
+
+        .alert-box.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .alert-box strong {
+            color: #856404;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 0.9em;
+            pointer-events: none;
+            z-index: 1000;
+            max-width: 300px;
+            display: none;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .tooltip.show {
+            display: block;
+        }
+
+        .unit {
+            font-size: 0.9em;
+            color: #666;
+            margin-left: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 マネーブロック</h1>
+            <p>在庫を考慮した財務シミュレーター - リアルタイムで経営を可視化</p>
+        </div>
+
+        <div class="main-content">
+            <!-- 入力パネル -->
+            <div class="input-panel">
+                <h2 style="margin-bottom: 20px; color: #667eea;">📊 データ入力</h2>
+
+                <div class="input-group">
+                    <label>売上高</label>
+                    <div class="input-row">
+                        <input type="range" id="sales-slider" min="0" max="10000000" step="10000" value="5000000">
+                        <input type="number" id="sales-input" min="0" step="10000" value="5000000">
+                        <span class="unit">円</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>期首在庫金額</label>
+                    <div class="input-row">
+                        <input type="range" id="inventory-start-slider" min="0" max="2000000" step="10000" value="300000">
+                        <input type="number" id="inventory-start-input" min="0" step="10000" value="300000">
+                        <span class="unit">円</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>当月仕入金額</label>
+                    <div class="input-row">
+                        <input type="range" id="purchases-slider" min="0" max="5000000" step="10000" value="2000000">
+                        <input type="number" id="purchases-input" min="0" step="10000" value="2000000">
+                        <span class="unit">円</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>期末在庫金額</label>
+                    <div class="input-row">
+                        <input type="range" id="inventory-end-slider" min="0" max="2000000" step="10000" value="500000">
+                        <input type="number" id="inventory-end-input" min="0" step="10000" value="500000">
+                        <span class="unit">円</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>人件費（給与等）</label>
+                    <div class="input-row">
+                        <input type="range" id="labor-slider" min="0" max="3000000" step="10000" value="1500000">
+                        <input type="number" id="labor-input" min="0" step="10000" value="1500000">
+                        <span class="unit">円</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>その他固定費（家賃等）</label>
+                    <div class="input-row">
+                        <input type="range" id="fixed-other-slider" min="0" max="2000000" step="10000" value="500000">
+                        <input type="number" id="fixed-other-input" min="0" step="10000" value="500000">
+                        <span class="unit">円</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <label>その他変動費（消耗品等）</label>
+                    <div class="input-row">
+                        <input type="range" id="variable-other-slider" min="0" max="1000000" step="10000" value="200000">
+                        <input type="number" id="variable-other-input" min="0" step="10000" value="200000">
+                        <span class="unit">円</span>
+                    </div>
+                </div>
+
+                <!-- アラート表示エリア -->
+                <div id="alert-box" class="alert-box">
+                    <strong>⚠️ 注意</strong>
+                    <p id="alert-message"></p>
+                </div>
+            </div>
+
+            <!-- 可視化パネル -->
+            <div class="visualization-panel">
+                <!-- 全体版ビュー -->
+                <div class="view-section">
+                    <h2>📊 全体版ビュー（売上高ベース）</h2>
+                    <div id="full-view" class="money-block-container"></div>
+
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="label">売上原価</div>
+                            <div class="value" id="metric-cogs">¥0</div>
+                            <div class="label" style="font-size: 0.8em; margin-top: 5px;" id="metric-cogs-rate">0%</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="label">粗利益</div>
+                            <div class="value" id="metric-gross-profit">¥0</div>
+                            <div class="label" style="font-size: 0.8em; margin-top: 5px;" id="metric-gross-profit-rate">0%</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="label">営業利益</div>
+                            <div class="value" id="metric-operating-profit">¥0</div>
+                            <div class="label" style="font-size: 0.8em; margin-top: 5px;" id="metric-operating-profit-rate">0%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- コンパクト版ビュー -->
+                <div class="view-section">
+                    <h2>📈 コンパクト版ビュー（粗利益ベース）</h2>
+                    <div id="compact-view" class="money-block-container"></div>
+
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <div class="label">人件費</div>
+                            <div class="value" id="metric-labor">¥0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="label">その他固定費</div>
+                            <div class="value" id="metric-fixed">¥0</div>
+                        </div>
+                        <div class="metric-card">
+                            <div class="label">労働分配率</div>
+                            <div class="value" id="metric-labor-ratio">0%</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ツールチップ -->
+    <div id="tooltip" class="tooltip"></div>
+
+    <script>
+        // データ管理オブジェクト
+        const data = {
+            sales: 5000000,
+            inventoryStart: 300000,
+            purchases: 2000000,
+            inventoryEnd: 500000,
+            labor: 1500000,
+            fixedOther: 500000,
+            variableOther: 200000
+        };
+
+        // 計算結果
+        let calculated = {};
+
+        // 用語解説
+        const glossary = {
+            cogs: '売上原価：商品を販売するために直接かかった費用。期首在庫+仕入-期末在庫で計算されます。',
+            grossProfit: '粗利益：売上高から売上原価を引いた金額。会社の基本的な稼ぐ力を示します。',
+            operatingProfit: '営業利益：粗利益から固定費と変動費を引いた金額。本業で稼いだ最終的な利益です。',
+            labor: '人件費：従業員への給与や賞与など。固定費として扱われます。',
+            fixedCost: '固定費：売上に関わらず一定額かかる費用（家賃、保険料など）。',
+            variableCost: '変動費：売上に応じて変動する費用。',
+            laborRatio: '労働分配率：粗利益に占める人件費の割合。一般的に50-60%が適正とされます。'
+        };
+
+        // 初期化
+        function init() {
+            setupInputListeners();
+            calculate();
+            render();
+        }
+
+        // 入力リスナーの設定
+        function setupInputListeners() {
+            const fields = ['sales', 'inventory-start', 'purchases', 'inventory-end', 'labor', 'fixed-other', 'variable-other'];
+
+            fields.forEach(field => {
+                const slider = document.getElementById(`${field}-slider`);
+                const input = document.getElementById(`${field}-input`);
+                const dataKey = field.replace(/-([a-z])/g, (g) => g[1].toUpperCase());
+
+                slider.addEventListener('input', (e) => {
+                    const value = parseInt(e.target.value);
+                    input.value = value;
+                    data[dataKey] = value;
+                    calculate();
+                    render();
+                });
+
+                input.addEventListener('input', (e) => {
+                    const value = parseInt(e.target.value) || 0;
+                    slider.value = value;
+                    data[dataKey] = value;
+                    calculate();
+                    render();
+                });
+            });
+        }
+
+        // 計算処理
+        function calculate() {
+            // 売上原価
+            calculated.cogs = data.inventoryStart + data.purchases - data.inventoryEnd;
+
+            // 変動費合計
+            calculated.variableCost = calculated.cogs + data.variableOther;
+
+            // 固定費合計
+            calculated.fixedCost = data.labor + data.fixedOther;
+
+            // 粗利益
+            calculated.grossProfit = data.sales - calculated.cogs;
+
+            // 営業利益
+            calculated.operatingProfit = data.sales - calculated.variableCost - calculated.fixedCost;
+
+            // 比率計算
+            calculated.cogsRate = (calculated.cogs / data.sales * 100).toFixed(1);
+            calculated.grossProfitRate = (calculated.grossProfit / data.sales * 100).toFixed(1);
+            calculated.operatingProfitRate = (calculated.operatingProfit / data.sales * 100).toFixed(1);
+            calculated.laborRatio = calculated.grossProfit > 0
+                ? (data.labor / calculated.grossProfit * 100).toFixed(1)
+                : 0;
+
+            // アラートチェック
+            checkAlerts();
+        }
+
+        // アラートチェック
+        function checkAlerts() {
+            const alertBox = document.getElementById('alert-box');
+            const alertMessage = document.getElementById('alert-message');
+
+            // 期末在庫が極端に少ない場合
+            if (data.inventoryEnd < data.purchases * 0.1) {
+                alertMessage.textContent = '期末在庫が売上原価に与える影響が大きいです。棚卸ミスがないか確認しましょう。';
+                alertBox.classList.add('show');
+            }
+            // 営業利益がマイナス
+            else if (calculated.operatingProfit < 0) {
+                alertMessage.textContent = '営業利益がマイナスです。費用構造を見直す必要があります。';
+                alertBox.classList.add('show');
+            }
+            // 労働分配率が高すぎる
+            else if (calculated.laborRatio > 70) {
+                alertMessage.textContent = '労働分配率が70%を超えています。人件費が粗利益を圧迫している可能性があります。';
+                alertBox.classList.add('show');
+            }
+            else {
+                alertBox.classList.remove('show');
+            }
+        }
+
+        // 描画処理
+        function render() {
+            renderFullView();
+            renderCompactView();
+            updateMetrics();
+        }
+
+        // 全体版ビューの描画（2段階縦積み構造）
+        function renderFullView() {
+            const container = document.getElementById('full-view');
+            container.innerHTML = '';
+
+            const cogsPercent = (calculated.cogs / data.sales * 100);
+            const grossProfitPercent = (calculated.grossProfit / data.sales * 100);
+
+            // 第一階層：売上原価ブロック（下部）
+            if (cogsPercent > 0) {
+                const cogsBlock = createVerticalBlock('売上原価', cogsPercent, 'cogs', formatCurrency(calculated.cogs));
+                container.appendChild(cogsBlock);
+            }
+
+            // 第一階層：粗利益エリア（上部）を構築
+            if (grossProfitPercent > 0) {
+                const grossProfitContainer = document.createElement('div');
+                grossProfitContainer.className = 'gross-profit-container';
+                grossProfitContainer.style.height = `${grossProfitPercent}%`;
+
+                // 第二階層の計算（粗利益を100%とする）
+                const variableOtherPercentInGross = (data.variableOther / calculated.grossProfit * 100);
+                const fixedPercentInGross = (calculated.fixedCost / calculated.grossProfit * 100);
+                const profitPercentInGross = (calculated.operatingProfit / calculated.grossProfit * 100);
+
+                // その他変動費ブロック
+                if (data.variableOther > 0) {
+                    const block = createVerticalBlock('その他変動費', variableOtherPercentInGross, 'variable', formatCurrency(data.variableOther));
+                    grossProfitContainer.appendChild(block);
+                }
+
+                // 固定費ブロック（人件費とその他に横分割）
+                if (calculated.fixedCost > 0) {
+                    const fixedContainer = document.createElement('div');
+                    fixedContainer.className = 'fixed-cost-container';
+                    fixedContainer.style.height = `${fixedPercentInGross}%`;
+
+                    const laborPercent = (data.labor / calculated.fixedCost * 100);
+                    const fixedOtherPercent = (data.fixedOther / calculated.fixedCost * 100);
+
+                    // 人件費ブロック
+                    if (data.labor > 0) {
+                        const laborBlock = createHorizontalBlock('人件費', laborPercent, 'labor', formatCurrency(data.labor));
+                        fixedContainer.appendChild(laborBlock);
+                    }
+
+                    // その他固定費ブロック
+                    if (data.fixedOther > 0) {
+                        const fixedOtherBlock = createHorizontalBlock('その他固定費', fixedOtherPercent, 'fixed', formatCurrency(data.fixedOther));
+                        fixedContainer.appendChild(fixedOtherBlock);
+                    }
+
+                    grossProfitContainer.appendChild(fixedContainer);
+                }
+
+                // 営業利益ブロック
+                if (calculated.operatingProfit > 0) {
+                    const profitBlock = createVerticalBlock('営業利益', profitPercentInGross, 'profit', formatCurrency(calculated.operatingProfit));
+                    grossProfitContainer.appendChild(profitBlock);
+                }
+
+                container.appendChild(grossProfitContainer);
+            }
+        }
+
+        // コンパクト版ビューの描画（縦積み構造 + 横分割）
+        function renderCompactView() {
+            const container = document.getElementById('compact-view');
+            container.innerHTML = '';
+
+            if (calculated.grossProfit <= 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 30px; color: #e74c3c;">粗利益がマイナスのため表示できません</div>';
+                return;
+            }
+
+            const laborPercent = (data.labor / calculated.grossProfit * 100);
+            const fixedPercent = (data.fixedOther / calculated.grossProfit * 100);
+            const profitPercent = ((calculated.grossProfit - data.labor - data.fixedOther) / calculated.grossProfit * 100);
+
+            // 固定費エリア（人件費とその他固定費を横並び）
+            const fixedTotalPercent = laborPercent + fixedPercent;
+            if (fixedTotalPercent > 0) {
+                const fixedContainer = document.createElement('div');
+                fixedContainer.className = 'fixed-cost-container';
+                fixedContainer.style.height = `${fixedTotalPercent}%`;
+
+                // 人件費ブロック
+                if (laborPercent > 0) {
+                    const laborBlock = createHorizontalBlock('人件費', (laborPercent / fixedTotalPercent * 100), 'labor', formatCurrency(data.labor));
+                    fixedContainer.appendChild(laborBlock);
+                }
+
+                // その他固定費ブロック
+                if (fixedPercent > 0) {
+                    const fixedOtherBlock = createHorizontalBlock('その他固定費', (fixedPercent / fixedTotalPercent * 100), 'fixed', formatCurrency(data.fixedOther));
+                    fixedContainer.appendChild(fixedOtherBlock);
+                }
+
+                container.appendChild(fixedContainer);
+            }
+
+            // 利益ブロック
+            if (profitPercent > 0) {
+                const profit = calculated.grossProfit - data.labor - data.fixedOther;
+                const profitBlock = createVerticalBlock('利益', profitPercent, 'profit', formatCurrency(profit));
+                container.appendChild(profitBlock);
+            }
+        }
+
+        // 縦方向ブロック作成（高さで表現）
+        function createVerticalBlock(label, percent, type, amount) {
+            const block = document.createElement('div');
+            block.className = `money-block block-${type}`;
+            block.style.height = `${percent}%`;
+            block.innerHTML = `<div class="label">${label}<br>${amount}<br>(${percent.toFixed(1)}%)</div>`;
+
+            // ツールチップ
+            block.addEventListener('mouseenter', (e) => showTooltip(e, label, amount, percent));
+            block.addEventListener('mouseleave', hideTooltip);
+
+            return block;
+        }
+
+        // 横方向ブロック作成（幅で表現）
+        function createHorizontalBlock(label, percent, type, amount) {
+            const block = document.createElement('div');
+            block.className = `money-block block-${type}`;
+            block.style.width = `${percent}%`;
+            block.style.height = '100%';
+            block.innerHTML = `<div class="label">${label}<br>${amount}<br>(${percent.toFixed(1)}%)</div>`;
+
+            // ツールチップ
+            block.addEventListener('mouseenter', (e) => showTooltip(e, label, amount, percent));
+            block.addEventListener('mouseleave', hideTooltip);
+
+            return block;
+        }
+
+        // メトリクス更新
+        function updateMetrics() {
+            document.getElementById('metric-cogs').textContent = formatCurrency(calculated.cogs);
+            document.getElementById('metric-cogs-rate').textContent = `売上高比: ${calculated.cogsRate}%`;
+
+            document.getElementById('metric-gross-profit').textContent = formatCurrency(calculated.grossProfit);
+            document.getElementById('metric-gross-profit-rate').textContent = `粗利益率: ${calculated.grossProfitRate}%`;
+
+            document.getElementById('metric-operating-profit').textContent = formatCurrency(calculated.operatingProfit);
+            document.getElementById('metric-operating-profit-rate').textContent = `営業利益率: ${calculated.operatingProfitRate}%`;
+
+            document.getElementById('metric-labor').textContent = formatCurrency(data.labor);
+            document.getElementById('metric-fixed').textContent = formatCurrency(data.fixedOther);
+            document.getElementById('metric-labor-ratio').textContent = `${calculated.laborRatio}%`;
+        }
+
+        // ツールチップ表示
+        function showTooltip(e, label, amount, percent) {
+            const tooltip = document.getElementById('tooltip');
+            let explanation = '';
+
+            switch(label) {
+                case '売上原価':
+                    explanation = glossary.cogs;
+                    break;
+                case '人件費':
+                    explanation = glossary.labor;
+                    break;
+                case 'その他固定費':
+                    explanation = glossary.fixedCost;
+                    break;
+                case 'その他変動費':
+                    explanation = glossary.variableCost;
+                    break;
+                case '営業利益':
+                case '利益':
+                    explanation = glossary.operatingProfit;
+                    break;
+            }
+
+            tooltip.innerHTML = `<strong>${label}</strong><br>${amount} (${percent.toFixed(1)}%)<br><br>${explanation}`;
+            tooltip.classList.add('show');
+
+            // 位置調整
+            const rect = e.target.getBoundingClientRect();
+            tooltip.style.left = `${rect.left + rect.width / 2}px`;
+            tooltip.style.top = `${rect.top - 10}px`;
+            tooltip.style.transform = 'translate(-50%, -100%)';
+        }
+
+        // ツールチップ非表示
+        function hideTooltip() {
+            document.getElementById('tooltip').classList.remove('show');
+        }
+
+        // 通貨フォーマット
+        function formatCurrency(value) {
+            return '¥' + Math.round(value).toLocaleString('ja-JP');
+        }
+
+        // 起動
+        init();
+    </script>
+</body>
+</html>
